@@ -29,6 +29,20 @@ async function waitFor(label, fn, pred, timeoutMs = 30000) {
   return last;
 }
 
+// Smallest well-formed PDF; the server checks the file's own signature, not its name.
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
+
+async function upload(token, id, documentType, bytes, fileName) {
+  const form = new FormData();
+  form.append('documentType', documentType);
+  form.append('file', new Blob([bytes]), fileName);
+  const res = await fetch(`${base}/loans/applications/${id}/documents`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* empty */ }
+  return { status: res.status, json };
+}
+
 async function login(email, password) {
   const r = await call('POST', '/auth/login', { body: { email, password } });
   if (r.status !== 200) throw new Error(`login ${email}: ${r.status} ${r.json?.title}`);
@@ -65,6 +79,20 @@ async function apply(token, name, product) {
       monthlyIncome: 150000, monthlyObligations: 5000, annualTurnover: null, residenceType: 'Owned', yearsAtResidence: 5 } } });
   ok(`[${name}] create draft`, created.status === 201, `(${created.status} ${created.json?.summary?.applicationNumber ?? created.json?.title})`);
   const id = created.json.summary.id;
+
+  const early = await call('POST', `/loans/applications/${id}/submit`, { token });
+  ok(`[${name}] submit refused until documents are uploaded`, early.status === 400 && early.json?.code === 'documents.missing', `(${early.status} ${early.json?.title})`);
+  const docs = await call('GET', `/loans/applications/${id}/documents`, { token });
+  ok(`[${name}] document checklist`, docs.status === 200 && docs.json.requiredCount >= 2, `(${docs.json?.requirements?.map((r) => r.documentType).join(', ')})`);
+  const bad = await upload(token, id, 'PanCard', Buffer.from('not a real document'), 'pan.txt');
+  ok(`[${name}] non-PDF/JPG/PNG rejected`, bad.status === 400 && bad.json?.code === 'documents.type', `(${bad.status} ${bad.json?.title})`);
+  for (const r of docs.json.requirements) {
+    const up = await upload(token, id, r.documentType, PDF, `${r.documentType}.pdf`);
+    if (up.status !== 200) ok(`[${name}] upload ${r.documentType}`, false, `(${up.status} ${up.json?.title})`);
+  }
+  const afterUpload = await call('GET', `/loans/applications/${id}/documents`, { token });
+  ok(`[${name}] all documents uploaded`, afterUpload.json?.allUploaded === true, `(${afterUpload.json?.uploadedCount}/${afterUpload.json?.requiredCount})`);
+
   const submit = await call('POST', `/loans/applications/${id}/submit`, { token });
   ok(`[${name}] submit`, submit.status === 200, `(${submit.status} ${submit.json?.summary?.status ?? submit.json?.title})`);
   return id;
@@ -73,14 +101,37 @@ async function apply(token, name, product) {
 const get = (token, id) => () => call('GET', `/loans/applications/${id}`, { token });
 const statusIs = (...s) => (r) => s.includes(r.json?.summary?.status);
 
-async function underwrite(officer, manager, id, name) {
+async function underwrite(officer, manager, customer, id, name) {
   const otask = await waitFor(`[${name}] officer task appears`, () => call('GET', '/credit/review-tasks?page=1&pageSize=100', { token: officer }),
     (r) => r.json?.items?.some((t) => t.applicationId === id));
   const ot = otask.json.items.find((t) => t.applicationId === id);
   ok(`[${name}] officer task (grade ${ot?.riskGrade}, ${ot?.outcome})`, !!ot);
   const claim = await call('POST', `/credit/review-tasks/${ot.id}/claim`, { token: officer });
   ok(`[${name}] officer claims`, claim.status === 200, `(${claim.status} ${claim.json?.title ?? ''})`);
-  const rec = await call('POST', `/credit/review-tasks/${ot.id}/recommend`, { token: officer, body: { recommend: true, remarks: 'Income verified, recommend approval' } });
+
+  // Documents gate the recommendation.
+  const recommendBody = { recommend: true, remarks: 'Income verified, recommend approval' };
+  const blocked = await call('POST', `/credit/review-tasks/${ot.id}/recommend`, { token: officer, body: recommendBody });
+  ok(`[${name}] recommend blocked until documents verified`, blocked.status === 409 && blocked.json?.code === 'documents.not_verified', `(${blocked.status} ${blocked.json?.title})`);
+  let docs = (await call('GET', `/loans/applications/${id}/documents`, { token: officer })).json;
+  const view = await fetch(`${base}/loans/applications/${id}/documents/${docs.requirements[0].document.id}/content`, { headers: { Authorization: `Bearer ${officer}` } });
+  ok(`[${name}] officer opens a document`, view.status === 200 && view.headers.get('content-type') === 'application/pdf', `(${view.status} ${view.headers.get('content-type')})`);
+  const first = docs.requirements[0];
+  const rej = await call('POST', `/loans/applications/${id}/documents/${first.document.id}/review`, { token: officer, body: { approve: false, reason: 'Image is blurred, upload a clear copy' } });
+  ok(`[${name}] officer rejects ${first.documentType}`, rej.status === 200 && rej.json.requirements[0].document.status === 'Rejected', `(${rej.status} ${rej.json?.title ?? ''})`);
+  const re = await upload(customer, id, first.documentType, PDF, 'clear-copy.pdf');
+  ok(`[${name}] customer re-uploads rejected document`, re.status === 200 && re.json.requirements[0].document.status === 'Uploaded', `(${re.status} ${re.json?.title ?? ''})`);
+  docs = (await call('GET', `/loans/applications/${id}/documents`, { token: officer })).json;
+  for (const r of docs.requirements) {
+    const v = await call('POST', `/loans/applications/${id}/documents/${r.document.id}/review`, { token: officer, body: { approve: true, reason: null } });
+    if (v.status !== 200) ok(`[${name}] verify ${r.documentType}`, false, `(${v.status} ${v.json?.title})`);
+  }
+  docs = (await call('GET', `/loans/applications/${id}/documents`, { token: officer })).json;
+  ok(`[${name}] all documents verified`, docs.allVerified === true, `(${docs.verifiedCount}/${docs.requiredCount})`);
+
+  // Credit learns of the verification by event; retry briefly until it has.
+  const rec = await waitFor(`[${name}] officer recommends`, () => call('POST', `/credit/review-tasks/${ot.id}/recommend`, { token: officer, body: recommendBody }),
+    (r) => r.status !== 409, 15000);
   ok(`[${name}] officer recommends`, rec.status === 200, `(${rec.status} ${rec.json?.title ?? ''})`);
 
   const mtask = await waitFor(`[${name}] manager task appears`, () => call('GET', '/credit/review-tasks?page=1&pageSize=100', { token: manager }),
@@ -133,7 +184,7 @@ async function sanctionToSchedule(token, id, name) {
   const staffOnly = await call('GET', `/credit/assessments/${idA}`, { token: a });
   ok('[A] customer still blocked from the staff assessment', staffOnly.status === 403, `(${staffOnly.status})`);
   if (credA.json?.summary?.status === 'UnderReview') {
-    await underwrite(officer, manager, idA, 'A');
+    await underwrite(officer, manager, a, idA, 'A');
     await sanctionToSchedule(a, idA, 'A');
   }
 
@@ -156,7 +207,7 @@ async function sanctionToSchedule(token, id, name) {
     const credB = await waitFor('[B] credit check after manual KYC', get(b, idB), statusIs('UnderReview', 'Rejected'));
     ok('[B] UnderReview after manual KYC', credB.json?.summary?.status === 'UnderReview', `(${credB.json?.summary?.status}: ${credB.json?.summary?.statusReason})`);
     if (credB.json?.summary?.status === 'UnderReview') {
-      await underwrite(officer, manager, idB, 'B');
+      await underwrite(officer, manager, b, idB, 'B');
       await sanctionToSchedule(b, idB, 'B');
     }
   }

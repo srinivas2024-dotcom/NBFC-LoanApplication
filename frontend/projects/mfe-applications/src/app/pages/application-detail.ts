@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -7,6 +7,9 @@ import { catchError, EMPTY, filter, interval, Observable, switchMap } from 'rxjs
 import {
   ApiError,
   ApplicationDetailDto,
+  ApplicationDocumentsDto,
+  ApplicationDocumentsPanel,
+  DocumentRequirementDto,
   ErrorAlert,
   HumanizePipe,
   InrPipe,
@@ -24,12 +27,15 @@ import { ReadinessService } from '../readiness';
 const TICK_MS = 3_000;
 const SLOW_EVERY = 5;
 const FAST: ReadonlySet<string> = new Set(['Submitted', 'KycPending', 'CreditCheckPending', 'DisbursementPending']);
+/** Documents are shown while they can still change or be reviewed (until the credit decision). */
+const DOCUMENT_STAGES: ReadonlySet<string> = new Set(['Draft', 'Submitted', 'KycPending', 'KycManualReview', 'CreditCheckPending', 'UnderReview']);
 
 @Component({
   selector: 'mfe-application-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink, FormsModule, DatePipe, DecimalPipe, InrPipe, HumanizePipe, StatusBadge, Spinner, ErrorAlert, LoanAccountPanel, VerificationPanel,
+    ApplicationDocumentsPanel,
   ],
   template: `
     <main class="page">
@@ -90,16 +96,30 @@ const FAST: ReadonlySet<string> = new Set(['Submitted', 'KycPending', 'CreditChe
                     <p class="muted" style="margin: 0">
                       Complete your <a routerLink="../profile">profile, KYC and bank account</a> first.
                     </p>
+                  } @else if (!docs()?.allUploaded) {
+                    <p class="muted" style="margin: 0">Upload the required documents below, then submit.</p>
                   } @else {
-                    <p class="muted" style="margin: 0">Your profile is complete. Submitting starts KYC and credit checks.</p>
+                    <p class="muted" style="margin: 0">Your profile and documents are complete. Submitting starts KYC and credit checks.</p>
                   }
                 }
               </div>
-              <button type="button" class="btn btn-primary" [disabled]="busy() || !readiness.current()?.ready" (click)="submitDraft()">
+              <button type="button" class="btn btn-primary" [disabled]="busy() || !readiness.current()?.ready || !docs()?.allUploaded" (click)="submitDraft()">
                 Submit application
               </button>
             </div>
           </section>
+        }
+
+        <!-- documents: uploaded before submission, re-uploaded if an officer rejects one, until the credit decision -->
+        @if (showDocuments()) {
+          @if (docs(); as d) {
+            @if (a.summary.status !== 'Draft' && d.canUpload && d.requirements.some(rejected)) {
+              <div class="alert alert-warn">A loan officer rejected one of your documents. Upload a new copy below so your application can be approved.</div>
+            }
+          }
+          <div style="margin-bottom: 1rem">
+            <nbfc-application-documents [applicationId]="a.summary.id" [applicationStatus]="a.summary.status" (changed)="docs.set($event)" />
+          </div>
         }
 
         <!-- sanction / key fact statement -->
@@ -252,6 +272,10 @@ export class ApplicationDetailPage {
   protected readonly steps = computed(() => (this.app() ? trackerSteps(this.app()!) : []));
   protected readonly message = computed(() => (this.app() ? statusMessage(this.app()!.summary.status) : ''));
   protected readonly history = computed(() => [...(this.app()?.history ?? [])].reverse());
+  protected readonly docs = signal<ApplicationDocumentsDto | null>(null);
+  private readonly documentsPanel = viewChild(ApplicationDocumentsPanel);
+  protected readonly showDocuments = computed(() => !!this.app() && DOCUMENT_STAGES.has(this.app()!.summary.status));
+  protected readonly rejected = (r: DocumentRequirementDto) => r.document?.status === 'Rejected';
   /** For Rejected / Cancelled: the status it was in when it stopped (tells the panel which checks ran). */
   protected readonly stoppedAt = computed(() => {
     const a = this.app();
@@ -303,6 +327,8 @@ export class ApplicationDetailPage {
   private setApp(a: ApplicationDetailDto): void {
     const before = this.app()?.summary.status;
     this.app.set(a);
+    // Each poll also picks up an officer's verify / reject decisions on the documents.
+    if (before === a.summary.status && a.summary.status !== 'Draft') this.documentsPanel()?.reload();
     if (before && before !== a.summary.status) this.toasts.info(`Status updated: ${statusMessage(a.summary.status)}`);
     if (a.summary.status === 'Draft' && !this.readiness.current()) this.readiness.load().subscribe();
   }

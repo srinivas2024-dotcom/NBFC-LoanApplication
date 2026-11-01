@@ -12,6 +12,7 @@ public interface ICreditDbContext
     DbSet<AuthorityLimit> AuthorityLimits { get; }
     DbSet<CustomerExposure> Exposures { get; }
     DbSet<ExposureEntry> ExposureEntries { get; }
+    DbSet<ApplicationDocumentCheck> DocumentChecks { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 }
 

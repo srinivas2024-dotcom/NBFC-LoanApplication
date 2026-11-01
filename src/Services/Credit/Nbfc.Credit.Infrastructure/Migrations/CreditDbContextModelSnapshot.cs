@@ -113,6 +113,34 @@ namespace Nbfc.Credit.Infrastructure.Migrations
                     b.ToTable("outbox_messages", (string)null);
                 });
 
+            modelBuilder.Entity("Nbfc.Credit.Domain.ApplicationDocumentCheck", b =>
+                {
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<bool>("AllRequiredVerified")
+                        .HasColumnType("boolean")
+                        .HasColumnName("all_required_verified");
+
+                    b.Property<DateTimeOffset>("AsOf")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("as_of");
+
+                    b.Property<int>("RequiredCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("required_count");
+
+                    b.Property<int>("VerifiedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("verified_count");
+
+                    b.HasKey("ApplicationId")
+                        .HasName("pk_application_document_checks");
+
+                    b.ToTable("application_document_checks", (string)null);
+                });
+
             modelBuilder.Entity("Nbfc.Credit.Domain.AuthorityLimit", b =>
                 {
                     b.Property<Guid>("Id")

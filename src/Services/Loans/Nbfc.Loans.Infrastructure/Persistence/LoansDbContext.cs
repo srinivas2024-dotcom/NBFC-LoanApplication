@@ -14,6 +14,8 @@ public sealed class LoansDbContext(DbContextOptions<LoansDbContext> options) : S
     public DbSet<Sanction> Sanctions => Set<Sanction>();
     public DbSet<LoanSagaState> SagaStates => Set<LoanSagaState>();
     public DbSet<SagaTimeout> SagaTimeouts => Set<SagaTimeout>();
+    public DbSet<ApplicationDocument> Documents => Set<ApplicationDocument>();
+    public DbSet<DocumentContent> DocumentContents => Set<DocumentContent>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -102,6 +104,25 @@ public sealed class LoansDbContext(DbContextOptions<LoansDbContext> options) : S
         {
             e.HasIndex(t => t.DueAt).HasFilter("fired_at IS NULL AND cancelled_at IS NULL").HasDatabaseName("ix_saga_timeouts_due");
             e.HasOne<LoanSagaState>().WithMany().HasForeignKey(t => t.CorrelationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ApplicationDocument>(e =>
+        {
+            e.ToTable("application_documents");
+            e.UseXminConcurrency();
+            e.HasIndex(d => new { d.ApplicationId, d.DocumentType, d.Status });
+            e.Property(d => d.FileName).HasMaxLength(200);
+            e.Property(d => d.ContentType).HasMaxLength(100);
+            e.Property(d => d.Sha256).HasMaxLength(64);
+            e.Property(d => d.RejectionReason).IsLongText();
+            e.Ignore(d => d.IsCurrent);
+            e.HasOne<LoanApplication>().WithMany().HasForeignKey(d => d.ApplicationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<DocumentContent>(e =>
+        {
+            e.ToTable("document_contents");
+            e.HasOne<ApplicationDocument>().WithOne().HasForeignKey<DocumentContent>(c => c.Id).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.AddMessagingTables();

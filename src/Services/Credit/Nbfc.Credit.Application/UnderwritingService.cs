@@ -75,6 +75,7 @@ public sealed class UnderwritingService(ICreditDbContext db, IMessagePublisher b
         var task = await db.ReviewTasks.SingleOrDefaultAsync(t => t.Id == taskId, ct);
         if (task is null) return Error.NotFound("Review task");
         if (task.Stage != ReviewStage.OfficerReview) return Error.Validation("task.stage", "Recommendations are made at the officer review stage.");
+        if (cmd.Recommend && await DocumentsNotVerifiedAsync(task.ApplicationId, "recommend this application", ct) is { } blocked) return blocked;
 
         var now = clock.GetUtcNow();
         task.Complete(user.UserId, now);
@@ -110,6 +111,8 @@ public sealed class UnderwritingService(ICreditDbContext db, IMessagePublisher b
             await db.SaveChangesAsync(ct);
             return ToDto(task, now);
         }
+
+        if (await DocumentsNotVerifiedAsync(task.ApplicationId, "approve this application", ct) is { } blocked) return blocked;
 
         var amount = cmd.Amount ?? Math.Min(assessment.RequestedAmount, assessment.EligibleAmount);
         var rate = cmd.InterestRate ?? assessment.RecommendedRate;
@@ -164,6 +167,16 @@ public sealed class UnderwritingService(ICreditDbContext db, IMessagePublisher b
         return new ExposureDto(e.CustomerId, e.ExposureLimit, e.ReservedAmount, e.UtilisedAmount, e.Available);
     }
 
+    /// <summary>Recommendation and approval need every required document verified (state relayed from Loans).</summary>
+    private async Task<Error?> DocumentsNotVerifiedAsync(Guid applicationId, string action, CancellationToken ct)
+    {
+        var check = await db.DocumentChecks.AsNoTracking().SingleOrDefaultAsync(c => c.ApplicationId == applicationId, ct);
+        if (check is { AllRequiredVerified: true }) return null;
+        var progress = check is null ? "" : $" ({check.VerifiedCount} of {check.RequiredCount} verified)";
+        return Error.Conflict("documents.not_verified",
+            $"All required documents must be verified by a Loan Officer before you {action}{progress}.");
+    }
+
     private bool CanWork(ReviewTask t) => t.Stage switch
     {
         ReviewStage.OfficerReview => user.IsInRole(Roles.LoanOfficer),
@@ -188,6 +201,7 @@ public static class DependencyInjection
         services.AddScoped<AssessmentService>();
         services.AddScoped<UnderwritingService>();
         services.AddScoped<ExposureHandlers>();
+        services.AddScoped<DocumentCheckHandler>();
         return services;
     }
 }

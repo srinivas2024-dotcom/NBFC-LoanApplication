@@ -24,6 +24,7 @@ public sealed class CreditDbContext(DbContextOptions<CreditDbContext> options) :
     public DbSet<AuthorityLimit> AuthorityLimits => Set<AuthorityLimit>();
     public DbSet<CustomerExposure> Exposures => Set<CustomerExposure>();
     public DbSet<ExposureEntry> ExposureEntries => Set<ExposureEntry>();
+    public DbSet<ApplicationDocumentCheck> DocumentChecks => Set<ApplicationDocumentCheck>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -85,6 +86,12 @@ public sealed class CreditDbContext(DbContextOptions<CreditDbContext> options) :
         {
             e.HasIndex(x => new { x.ApplicationId, x.EntryType }).IsUnique();
             e.HasOne<CustomerExposure>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<ApplicationDocumentCheck>(e =>
+        {
+            e.ToTable("application_document_checks");
+            e.HasKey(x => x.ApplicationId);
         });
 
         b.AddMessagingTables();
@@ -162,7 +169,8 @@ public static class DependencyInjection
         services.AddRabbitMqMessaging<CreditDbContext>(configuration, m => m
             .Handle<RunCreditAssessment, AssessmentService>()
             .Handle<ReleaseExposure, ExposureHandlers>()
-            .Handle<DisbursementCompleted, ExposureHandlers>());
+            .Handle<DisbursementCompleted, ExposureHandlers>()
+            .Handle<ApplicationDocumentsReviewed, DocumentCheckHandler>());
         return services;
     }
 }

@@ -55,7 +55,7 @@ type Step = 0 | 1 | 2 | 3 | 4;
       @if (loadingProducts()) {
         <nbfc-spinner label="Loading products…" />
       } @else {
-        <form [formGroup]="form" (ngSubmit)="submit(true)" novalidate>
+        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
           <!-- ------------------------------------------------ step 1: loan -->
           @if (step() === 0) {
             <section class="card stack" formGroupName="loan">
@@ -284,17 +284,16 @@ type Step = 0 | 1 | 2 | 3 | 4;
                   <li><span [class]="r.bankVerified ? 'ok' : 'todo'">{{ r.bankVerified ? '✓' : '!' }}</span> Verified bank account for disbursal</li>
                 </ul>
                 @if (!r.ready) {
-                  <div class="alert alert-warn">
-                    Go back and complete the items above to submit. You can save this application as a draft now and submit it later.
-                  </div>
+                  <div class="alert alert-warn">Go back and complete the items above to continue.</div>
                 }
                 <h3>What happens next</h3>
                 <ol class="checklist" style="margin-bottom: 1rem">
-                  <li><span class="muted">1</span> KYC: PAN, Aadhaar, CKYC, name match and age are verified automatically (seconds).</li>
-                  <li><span class="muted">2</span> Credit check: we fetch your credit bureau report and assess eligibility (seconds).</li>
-                  <li><span class="muted">3</span> Underwriting: a loan officer and a credit manager review and decide.</li>
-                  <li><span class="muted">4</span> Sanction: you review the Key Fact Statement and accept the offer.</li>
-                  <li><span class="muted">5</span> Disbursement: the money is credited to your bank account and your EMI schedule is generated.</li>
+                  <li><span class="muted">1</span> Documents: upload your PAN, address proof and income documents (next page), then submit.</li>
+                  <li><span class="muted">2</span> KYC: PAN, Aadhaar, CKYC, name match and age are verified automatically (seconds).</li>
+                  <li><span class="muted">3</span> Credit check: we fetch your credit bureau report and assess eligibility (seconds).</li>
+                  <li><span class="muted">4</span> Underwriting: a loan officer verifies your documents; a credit manager approves.</li>
+                  <li><span class="muted">5</span> Sanction: you review the Key Fact Statement and accept the offer.</li>
+                  <li><span class="muted">6</span> Disbursement: the money is credited to your bank account and your EMI schedule is generated.</li>
                 </ol>
               } @else {
                 <nbfc-spinner label="Checking your profile…" />
@@ -318,9 +317,8 @@ type Step = 0 | 1 | 2 | 3 | 4;
             @if (step() < 4) {
               <button type="button" class="btn btn-primary" [disabled]="!!stepBlocked() && step() >= 2" (click)="next()">Continue</button>
             } @else {
-              <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="submit(false)">Save as draft</button>
               <button type="submit" class="btn btn-primary" [disabled]="busy() || !readiness.current()?.ready">
-                {{ busy() ? 'Submitting…' : 'Submit application' }}
+                {{ busy() ? 'Saving…' : 'Save and upload documents' }}
               </button>
             }
           </div>
@@ -336,7 +334,7 @@ export class ApplyPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly readiness = inject(ReadinessService);
 
-  protected readonly stepLabels = ['Loan details', 'About you', 'Identity & KYC', 'Bank account', 'Review & submit'];
+  protected readonly stepLabels = ['Loan details', 'About you', 'Identity & KYC', 'Bank account', 'Review'];
   /** Business loans are for self-employed / business applicants only (the Loans service enforces the same rule). */
   protected readonly employmentTypes = computed<EmploymentType[]>(() =>
     this.product()?.productType === 'Business' ? ['SelfEmployed', 'Business'] : ['Salaried', 'SelfEmployed', 'Business'],
@@ -469,14 +467,17 @@ export class ApplyPage implements OnInit {
     if (this.step() >= 2) this.reloadReadiness();
   }
 
-  /** Creates the application (Draft) and, when `andSubmit`, submits it straight away. */
-  submit(andSubmit: boolean): void {
+  /**
+   * Saves the application as a draft and opens it, where the customer uploads the required documents and submits
+   * (documents attach to an application, and which ones are needed depends on its product and employment type).
+   */
+  submit(): void {
     if (this.loan.invalid || this.applicant.invalid) {
       this.form.markAllAsTouched();
       this.step.set(this.loan.invalid ? 0 : 1);
       return;
     }
-    if (andSubmit && this.form.controls.declaration.invalid) {
+    if (this.form.controls.declaration.invalid) {
       this.form.controls.declaration.markAsTouched();
       return;
     }
@@ -485,22 +486,10 @@ export class ApplyPage implements OnInit {
     this.error.set(null);
     this.loans
       .create(this.toRequest())
-      .pipe(
-        switchMap((created) =>
-          !andSubmit
-            ? of({ id: created.summary.id, submitted: false, submitError: null as ApiError | null })
-            : this.loans.submit(created.summary.id).pipe(
-                map(() => ({ id: created.summary.id, submitted: true, submitError: null as ApiError | null })),
-                catchError((e: ApiError) => of({ id: created.summary.id, submitted: false, submitError: e })),
-              ),
-        ),
-      )
       .subscribe({
-        next: ({ id, submitted, submitError }) => {
-          if (submitted) this.toasts.success('Application submitted. We will keep you posted at every step.');
-          else if (submitError) this.toasts.error(`Saved as draft, but could not submit: ${submitError.message}`);
-          else this.toasts.success('Application saved as a draft.');
-          void this.router.navigate(['/applications', id]);
+        next: (created) => {
+          this.toasts.success('Application saved. Upload your documents, then submit it.');
+          void this.router.navigate(['/applications', created.summary.id]);
         },
         error: (e: ApiError) => {
           this.busy.set(false);

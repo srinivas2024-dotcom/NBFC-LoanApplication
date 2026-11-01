@@ -5,6 +5,7 @@ import { NBFC_CONFIG } from '../config';
 import {
   AddBankAccountRequest,
   ApplicationDetailDto,
+  ApplicationDocumentsDto,
   ApplicationSummaryDto,
   AssessmentDto,
   AuthorityLimitDto,
@@ -15,6 +16,7 @@ import {
   CustomerDto,
   DashboardDto,
   DecisionRequest,
+  DocumentType,
   EmiQuote,
   ExposureDto,
   GoldValuationRequest,
@@ -105,6 +107,26 @@ export class LoansApi extends Api {
 
   declineSanction(id: string, reason: string): Observable<SanctionDto> {
     return this.http.post<SanctionDto>(`${this.base}/loans/applications/${id}/sanction/decline`, { reason });
+  }
+
+  documents(id: string): Observable<ApplicationDocumentsDto> {
+    return this.http.get<ApplicationDocumentsDto>(`${this.base}/loans/applications/${id}/documents`);
+  }
+
+  /** Multipart upload; the browser sets the boundary, so no Content-Type header here. */
+  uploadDocument(id: string, documentType: DocumentType, file: File): Observable<ApplicationDocumentsDto> {
+    const form = new FormData();
+    form.append('documentType', documentType);
+    form.append('file', file, file.name);
+    return this.http.post<ApplicationDocumentsDto>(`${this.base}/loans/applications/${id}/documents`, form);
+  }
+
+  documentContent(id: string, documentId: string): Observable<Blob> {
+    return this.http.get(`${this.base}/loans/applications/${id}/documents/${documentId}/content`, { responseType: 'blob' });
+  }
+
+  reviewDocument(id: string, documentId: string, body: { approve: boolean; reason: string | null }): Observable<ApplicationDocumentsDto> {
+    return this.http.post<ApplicationDocumentsDto>(`${this.base}/loans/applications/${id}/documents/${documentId}/review`, body);
   }
 
   dashboard(): Observable<DashboardDto> {

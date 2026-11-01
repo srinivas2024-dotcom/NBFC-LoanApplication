@@ -8,6 +8,8 @@ import {
   ApiError,
   applyServerErrors,
   ApplicationDetailDto,
+  ApplicationDocumentsDto,
+  ApplicationDocumentsPanel,
   AuthService,
   CreditApi,
   ErrorAlert,
@@ -26,7 +28,10 @@ import { AssessmentPanel } from '../components/assessment-panel';
 @Component({
   selector: 'mfe-task-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, DatePipe, DecimalPipe, LowerCasePipe, InrPipe, HumanizePipe, StatusBadge, Spinner, ErrorAlert, FieldError, AssessmentPanel],
+  imports: [
+    ReactiveFormsModule, RouterLink, DatePipe, DecimalPipe, LowerCasePipe, InrPipe, HumanizePipe, StatusBadge, Spinner, ErrorAlert, FieldError,
+    AssessmentPanel, ApplicationDocumentsPanel,
+  ],
   template: `
     <main class="page">
       <div class="breadcrumb"><a routerLink="/review">Review queue</a> / {{ detail()?.task?.applicationNumber ?? '…' }}</div>
@@ -53,6 +58,8 @@ import { AssessmentPanel } from '../components/assessment-panel';
 
         <div class="split">
           <div class="stack">
+            <nbfc-application-documents [applicationId]="d.task.applicationId" (changed)="docs.set($event)" />
+
             <mfe-assessment-panel [assessment]="d.assessment" />
 
             @if (app(); as a) {
@@ -96,7 +103,14 @@ import { AssessmentPanel } from '../components/assessment-panel';
                   <div class="alert alert-success" style="margin: 0">This task is {{ d.task.status | lowercase }}.</div>
                 }
                 @case ('wrong-role') {
-                  <div class="alert alert-warn" style="margin: 0">Your role cannot act on the {{ d.task.stage | humanize }} stage.</div>
+                  <div class="alert alert-info" style="margin: 0">
+                    @if (d.task.stage === 'OfficerReview') {
+                      Waiting for a Loan Officer to verify the documents and recommend this case. It then moves to the
+                      Credit approval queue, where a Credit Manager can approve or reject it.
+                    } @else {
+                      Waiting for a Credit Manager to approve or reject this case.
+                    }
+                  </div>
                 }
                 @case ('recommend') {
                   <form [formGroup]="recommendForm" (ngSubmit)="recommend()" novalidate>
@@ -109,7 +123,11 @@ import { AssessmentPanel } from '../components/assessment-panel';
                       <textarea formControlName="remarks" maxlength="1000" rows="5" placeholder="Income verified against bank statements; stable employment…"></textarea>
                       <nbfc-field-error [errors]="recommendForm.controls.remarks.errors" [show]="recommendForm.controls.remarks.touched" label="Remarks" />
                     </label>
-                    <button type="submit" class="btn btn-primary btn-block" [disabled]="busy()">Send to credit approval</button>
+                    @if (recommendForm.controls.recommend.value && !docsVerified()) {
+                      <div class="alert alert-warn">Verify all required documents ({{ docsProgress() }}) before recommending.</div>
+                    }
+                    <button type="submit" class="btn btn-primary btn-block"
+                      [disabled]="busy() || (recommendForm.controls.recommend.value && !docsVerified())">Send to credit approval</button>
                   </form>
                 }
                 @case ('decide') {
@@ -160,7 +178,11 @@ import { AssessmentPanel } from '../components/assessment-panel';
                       <textarea formControlName="remarks" maxlength="1000" rows="4"></textarea>
                       <nbfc-field-error [errors]="decisionForm.controls.remarks.errors" [show]="decisionForm.controls.remarks.touched" label="Remarks" />
                     </label>
-                    <button type="submit" class="btn btn-block" [class]="decisionForm.controls.approve.value ? 'btn btn-block btn-success' : 'btn btn-block btn-danger'" [disabled]="busy() || iRecommended()">
+                    @if (decisionForm.controls.approve.value && !docsVerified()) {
+                      <div class="alert alert-warn">A Loan Officer must verify all required documents ({{ docsProgress() }}) before approval.</div>
+                    }
+                    <button type="submit" class="btn btn-block" [class]="decisionForm.controls.approve.value ? 'btn btn-block btn-success' : 'btn btn-block btn-danger'"
+                      [disabled]="busy() || iRecommended() || (decisionForm.controls.approve.value && !docsVerified())">
                       {{ decisionForm.controls.approve.value ? 'Approve & issue sanction' : 'Reject application' }}
                     </button>
                   </form>
@@ -220,6 +242,13 @@ export class TaskDetailPage {
   protected readonly error = signal<ApiError | null>(null);
   protected readonly actionError = signal<ApiError | null>(null);
   protected readonly busy = signal(false);
+  protected readonly docs = signal<ApplicationDocumentsDto | null>(null);
+  /** The Credit service enforces the same rule; this only keeps the buttons honest. */
+  protected readonly docsVerified = computed(() => !!this.docs()?.allVerified);
+  protected readonly docsProgress = computed(() => {
+    const d = this.docs();
+    return d ? `${d.verifiedCount} of ${d.requiredCount} verified` : 'loading';
+  });
 
   protected readonly recommendForm = this.fb.group({
     recommend: [true],

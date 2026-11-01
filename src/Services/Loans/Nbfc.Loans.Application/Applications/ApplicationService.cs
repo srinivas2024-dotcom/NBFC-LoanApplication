@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Nbfc.BuildingBlocks.Application;
 using Nbfc.BuildingBlocks.Domain;
 using Nbfc.BuildingBlocks.Domain.Finance;
+using Nbfc.Loans.Application.Documents;
 using Nbfc.Loans.Application.Saga;
 using Nbfc.Loans.Domain;
 
@@ -17,6 +18,7 @@ public sealed record GoldValuationCommand(IReadOnlyList<GoldItemInput> Items, de
 public sealed class ApplicationService(
     ILoansDbContext db,
     LoanSaga saga,
+    DocumentService documents,
     ICustomerDirectory customers,
     IBusinessNumberGenerator numbers,
     ICurrentUser currentUser,
@@ -57,6 +59,10 @@ public sealed class ApplicationService(
         if (!customer.ProfileComplete) return Error.Validation("customer.profile_incomplete", "Complete your profile (date of birth, occupation, address) first.");
         if (!customer.KycDetailsSubmitted) return Error.Validation("customer.kyc_missing", "Submit your PAN and Aadhaar details first.");
         if (!customer.HasVerifiedBankAccount) return Error.Validation("customer.bank_missing", "Add and verify a bank account for disbursal first.");
+
+        var missingDocuments = await documents.MissingAsync(app, ct);
+        if (missingDocuments.Count > 0)
+            return Error.Validation("documents.missing", $"Upload the required documents first: {string.Join(", ", missingDocuments)}.");
 
         var duplicate = await db.Applications.AnyAsync(a => a.CustomerId == customerId && a.Id != app.Id
                                                             && a.ProductId == app.ProductId && InProgress.Contains(a.Status), ct);

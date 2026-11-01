@@ -5,6 +5,7 @@ import { catchError, of } from 'rxjs';
 import {
   ApiError,
   ApplicationDetailDto,
+  ApplicationDocumentsPanel,
   AssessmentDto,
   AuthService,
   CreditApi,
@@ -27,6 +28,7 @@ const VALUATION_OPEN = new Set(['Submitted', 'KycPending', 'KycManualReview']);
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink, DatePipe, DecimalPipe, InrPipe, HumanizePipe, StatusBadge, Spinner, ErrorAlert, LoanAccountPanel, AssessmentPanel, GoldValuationForm,
+    ApplicationDocumentsPanel,
   ],
   template: `
     <main class="page">
@@ -56,6 +58,9 @@ const VALUATION_OPEN = new Set(['Submitted', 'KycPending', 'KycManualReview']);
             }
             @if (a.summary.status === 'DisbursementPending' || a.summary.status === 'Disbursed') {
               <nbfc-loan-account [applicationId]="a.summary.id" [applicationStatus]="a.summary.status" />
+            }
+            @if (a.summary.status !== 'Draft') {
+              <nbfc-application-documents [applicationId]="a.summary.id" [applicationStatus]="a.summary.status" />
             }
             @if (canValueGold()) {
               <mfe-gold-valuation-form [applicationId]="a.summary.id" (saved)="app.set($event)" />

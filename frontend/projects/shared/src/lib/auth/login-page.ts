@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ApiError } from '../http/api-error';
 import { ErrorAlert, FieldError } from '../ui/widgets';
 import { AuthService } from './auth.service';
+import { canOpen } from './guards';
 
 /** Sign-in for customers and staff. Lives in the shared lib so remotes can also run standalone. */
 @Component({
@@ -78,8 +79,11 @@ export class LoginPage {
     const { email, password } = this.form.getRawValue();
     this.auth.login(email.trim(), password).subscribe({
       next: () => {
-        // Only follow same-app relative return URLs (no open redirect).
-        const target = this.returnUrl()?.startsWith('/') && !this.returnUrl()?.startsWith('//') ? this.returnUrl()! : this.auth.homeUrl();
+        // Follow the return URL only if it is same-app (no open redirect) and this user's role can open it: the page
+        // may have been left behind by someone else who signed out (a customer's /applications for an officer).
+        const back = this.returnUrl();
+        const sameApp = !!back && back.startsWith('/') && !back.startsWith('//');
+        const target = sameApp && canOpen(this.auth, back) ? back : this.auth.homeUrl();
         void this.router.navigateByUrl(target);
       },
       error: (e: ApiError) => {

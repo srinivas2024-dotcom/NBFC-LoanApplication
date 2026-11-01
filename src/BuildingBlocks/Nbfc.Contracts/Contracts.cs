@@ -67,6 +67,14 @@ namespace Nbfc.Contracts.Loans
         int TenureMonths,
         string RepaymentType) : IIntegrationCommand;
 
+    /// <summary>
+    /// The verification state of an application's required documents changed (a document was verified, rejected or
+    /// re-uploaded). Credit refuses to recommend or approve until <see cref="AllRequiredVerified"/>; <see cref="AsOf"/>
+    /// lets it ignore an older state that arrives late.
+    /// </summary>
+    public sealed record ApplicationDocumentsReviewed(
+        Guid ApplicationId, bool AllRequiredVerified, int VerifiedCount, int RequiredCount, DateTimeOffset AsOf) : IIntegrationEvent;
+
     /// <summary>Raised by the Loans timeout scheduler into its own saga.</summary>
     public sealed record SanctionAcceptanceTimedOut(Guid ApplicationId) : IIntegrationCommand;
 }

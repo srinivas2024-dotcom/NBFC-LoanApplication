@@ -39,6 +39,7 @@ const TONES: Record<string, Tone> = {
   Active: 'success',
   Inactive: 'neutral',
   ManualReview: 'warn',
+  Uploaded: 'info',
   Passed: 'success',
   Inconclusive: 'warn',
   Error: 'danger',

@@ -10,6 +10,8 @@ public interface ILoansDbContext
     DbSet<Sanction> Sanctions { get; }
     DbSet<LoanSagaState> SagaStates { get; }
     DbSet<SagaTimeout> SagaTimeouts { get; }
+    DbSet<ApplicationDocument> Documents { get; }
+    DbSet<DocumentContent> DocumentContents { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 }
 

@@ -119,6 +119,104 @@ namespace Nbfc.Loans.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox_messages", (string)null);
                 });
 
+            modelBuilder.Entity("Nbfc.Loans.Domain.ApplicationDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("document_type");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("file_name");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.Property<Guid>("UploadedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_application_documents");
+
+                    b.HasIndex("ApplicationId", "DocumentType", "Status")
+                        .HasDatabaseName("ix_application_documents_application_id_document_type_status");
+
+                    b.ToTable("application_documents", (string)null);
+                });
+
             modelBuilder.Entity("Nbfc.Loans.Domain.ApplicationStatusHistory", b =>
                 {
                     b.Property<long>("Id")
@@ -165,6 +263,23 @@ namespace Nbfc.Loans.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_application_status_history_application_id");
 
                     b.ToTable("application_status_history", (string)null);
+                });
+
+            modelBuilder.Entity("Nbfc.Loans.Domain.DocumentContent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("data");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_contents");
+
+                    b.ToTable("document_contents", (string)null);
                 });
 
             modelBuilder.Entity("Nbfc.Loans.Domain.GoldItem", b =>
@@ -800,6 +915,16 @@ namespace Nbfc.Loans.Infrastructure.Persistence.Migrations
                     b.ToTable("sanctions", (string)null);
                 });
 
+            modelBuilder.Entity("Nbfc.Loans.Domain.ApplicationDocument", b =>
+                {
+                    b.HasOne("Nbfc.Loans.Domain.LoanApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_application_documents_loan_applications_application_id");
+                });
+
             modelBuilder.Entity("Nbfc.Loans.Domain.ApplicationStatusHistory", b =>
                 {
                     b.HasOne("Nbfc.Loans.Domain.LoanApplication", null)
@@ -808,6 +933,16 @@ namespace Nbfc.Loans.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_application_status_history_loan_applications_application_id");
+                });
+
+            modelBuilder.Entity("Nbfc.Loans.Domain.DocumentContent", b =>
+                {
+                    b.HasOne("Nbfc.Loans.Domain.ApplicationDocument", null)
+                        .WithOne()
+                        .HasForeignKey("Nbfc.Loans.Domain.DocumentContent", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_contents_application_documents_id");
                 });
 
             modelBuilder.Entity("Nbfc.Loans.Domain.GoldItem", b =>

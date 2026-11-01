@@ -98,6 +98,21 @@ public sealed class AssessmentService(ICreditDbContext db, IBureauClient bureau,
         a.ScorecardVersion, a.AssessedAt);
 }
 
+/// <summary>Keeps the local document verification state that gates recommendation and approval.</summary>
+public sealed class DocumentCheckHandler(ICreditDbContext db) : IMessageHandler<ApplicationDocumentsReviewed>
+{
+    public async Task HandleAsync(ApplicationDocumentsReviewed m, MessageContext context, CancellationToken ct)
+    {
+        var check = await db.DocumentChecks.SingleOrDefaultAsync(c => c.ApplicationId == m.ApplicationId, ct);
+        if (check is null)
+        {
+            check = ApplicationDocumentCheck.Create(m.ApplicationId);
+            db.DocumentChecks.Add(check);
+        }
+        check.Apply(m.AllRequiredVerified, m.VerifiedCount, m.RequiredCount, m.AsOf);
+    }
+}
+
 /// <summary>Exposure compensation and utilisation driven by the loan saga and disbursement.</summary>
 public sealed class ExposureHandlers(ICreditDbContext db, IMessagePublisher bus, TimeProvider clock)
     : IMessageHandler<ReleaseExposure>, IMessageHandler<DisbursementCompleted>

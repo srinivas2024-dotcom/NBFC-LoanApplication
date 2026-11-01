@@ -428,6 +428,44 @@ export interface AddBankAccountRequest {
   accountType: 'Savings' | 'Current';
 }
 
+// ---------------------------------------------------------------- application documents
+
+export type DocumentType = 'PanCard' | 'AddressProof' | 'SalarySlips' | 'BankStatement' | 'IncomeTaxReturns' | 'BusinessProof';
+export type DocumentStatus = 'Uploaded' | 'Verified' | 'Rejected' | 'Superseded';
+
+export interface ApplicationDocumentDto {
+  id: string;
+  documentType: DocumentType;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  status: DocumentStatus;
+  uploadedAt: string;
+  reviewedAt: string | null;
+  rejectionReason: string | null;
+}
+
+export interface DocumentRequirementDto {
+  documentType: DocumentType;
+  label: string;
+  hint: string;
+  document: ApplicationDocumentDto | null;
+}
+
+export interface ApplicationDocumentsDto {
+  applicationId: string;
+  requirements: DocumentRequirementDto[];
+  requiredCount: number;
+  uploadedCount: number;
+  verifiedCount: number;
+  allUploaded: boolean;
+  allVerified: boolean;
+  /** The signed-in customer owns the application and it is still open for documents. */
+  canUpload: boolean;
+  /** The signed-in user is a Loan Officer and the application is between submission and the credit decision. */
+  canReview: boolean;
+}
+
 // ---------------------------------------------------------------- KYC (manual review queue)
 
 export type KycCaseStatus = 'Pending' | 'ManualReview' | 'Verified' | 'Rejected';

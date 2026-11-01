@@ -20,3 +20,4 @@ export * from './lib/ui/formatting';
 export * from './lib/ui/widgets';
 export * from './lib/ui/forms';
 export * from './lib/ui/loan-account';
+export * from './lib/ui/application-documents';

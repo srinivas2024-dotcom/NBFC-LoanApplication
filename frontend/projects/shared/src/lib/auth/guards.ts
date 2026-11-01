@@ -38,6 +38,26 @@ export function roleGuard(...roles: Role[]): CanMatchFn & CanActivateFn {
   };
 }
 
+/**
+ * Which roles may open each area, most specific prefix first. Mirrors the shell's and remotes' route guards, so a
+ * page remembered from one user (e.g. a customer's /applications) is not forced on the next one after sign-in.
+ */
+const AREA_ROLES: ReadonlyArray<readonly [prefix: string, roles: readonly Role[]]> = [
+  ['/applications', ['Customer']],
+  ['/review', ['LoanOfficer', 'CreditManager']],
+  ['/admin/users', ['Admin']],
+  ['/admin/products', ['Admin']],
+  ['/admin/authority-limits', ['Admin']],
+  ['/admin', ['Admin', 'CreditManager']],
+];
+
+/** True when the signed-in user's roles can open this app URL (unknown areas are left to the router). */
+export function canOpen(auth: AuthService, url: string): boolean {
+  const path = url.split(/[?#]/)[0];
+  const area = AREA_ROLES.find(([prefix]) => path === prefix || path.startsWith(prefix + '/'));
+  return !area || auth.hasAnyRole(...area[1]);
+}
+
 /** Login / register pages: a signed-in user is sent to their home page instead. */
 export const guestGuard: CanMatchFn = () => {
   const auth = inject(AuthService);

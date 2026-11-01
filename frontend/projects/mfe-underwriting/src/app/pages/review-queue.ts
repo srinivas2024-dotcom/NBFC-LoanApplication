@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, LowerCasePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -29,7 +29,7 @@ const REFRESH_MS = 30_000;
 @Component({
   selector: 'mfe-review-queue',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, DatePipe, InrPipe, HumanizePipe, StatusBadge, Spinner, ErrorAlert, Paginator],
+  imports: [FormsModule, RouterLink, DatePipe, LowerCasePipe, InrPipe, HumanizePipe, StatusBadge, Spinner, ErrorAlert, Paginator],
   template: `
     <main class="page">
       <header class="page-header">
@@ -41,15 +41,13 @@ const REFRESH_MS = 30_000;
       </header>
 
       <div class="filters">
-        @if (bothRoles()) {
-          <label class="field">
-            <span>Stage</span>
-            <select [ngModel]="stage()" (ngModelChange)="setFilter(stage, $event)">
-              <option value="OfficerReview">Officer review</option>
-              <option value="CreditApproval">Credit approval</option>
-            </select>
-          </label>
-        }
+        <label class="field">
+          <span>Stage</span>
+          <select [ngModel]="stage()" (ngModelChange)="setFilter(stage, $event)">
+            <option value="OfficerReview">Officer review{{ canWork('OfficerReview') ? '' : ' (Loan Officers)' }}</option>
+            <option value="CreditApproval">Credit approval{{ canWork('CreditApproval') ? '' : ' (Credit Managers)' }}</option>
+          </select>
+        </label>
         <label class="field">
           <span>Status</span>
           <select [ngModel]="status()" (ngModelChange)="setFilter(status, $event)">
@@ -67,6 +65,13 @@ const REFRESH_MS = 30_000;
 
       <nbfc-error [error]="error()" />
 
+      @if (!canWork(stage())) {
+        <div class="alert alert-info">
+          Read-only: these tasks are worked by {{ stage() === 'OfficerReview' ? 'Loan Officers' : 'Credit Managers' }}.
+          {{ stage() === 'OfficerReview' ? 'Once a Loan Officer verifies the documents and recommends a case, it moves to Credit approval.' : '' }}
+        </div>
+      }
+
       @if (!result() && !error()) {
         <nbfc-spinner />
       } @else if (result(); as r) {
@@ -74,6 +79,14 @@ const REFRESH_MS = 30_000;
           <div class="card empty">
             <h3>Queue is clear</h3>
             <p>No tasks match these filters. New tasks appear automatically.</p>
+            @if (elsewhere(); as n) {
+              <p>
+                {{ n }} {{ n === 1 ? 'application is' : 'applications are' }} still at {{ otherStage() | humanize | lowercase }}
+                with {{ otherStage() === 'OfficerReview' ? 'Loan Officers' : 'Credit Managers' }}.
+                {{ otherStage() === 'OfficerReview' ? 'They reach you after a Loan Officer verifies the documents and sends them to credit approval.' : '' }}
+              </p>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="setFilter(stage, otherStage())">View them</button>
+            }
           </div>
         } @else {
           <div class="table-wrap">
@@ -109,7 +122,10 @@ const REFRESH_MS = 30_000;
                       @if (t.isOverdue) { <div style="font-size: .75rem; font-weight: 600">OVERDUE</div> }
                     </td>
                     <td class="right nowrap">
-                      @if (t.status === 'Open') {
+                      @if (!canWork(t.stage)) {
+                        <span class="muted" style="font-size: .8rem; margin-right: .5rem">With {{ t.stage === 'OfficerReview' ? 'Loan Officer' : 'Credit Manager' }}</span>
+                        <a class="btn btn-secondary btn-sm" [routerLink]="['tasks', t.id]">View</a>
+                      } @else if (t.status === 'Open') {
                         <button type="button" class="btn btn-primary btn-sm" [disabled]="claiming() === t.id" (click)="claim(t)">Claim</button>
                       } @else {
                         <a class="btn btn-secondary btn-sm" [routerLink]="['tasks', t.id]">Open</a>
@@ -134,7 +150,6 @@ export class ReviewQueuePage {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly pageSize = 20;
-  protected readonly bothRoles = computed(() => this.auth.hasAnyRole('LoanOfficer') && this.auth.hasAnyRole('CreditManager'));
   protected readonly myId = computed(() => this.auth.user()?.id ?? null);
 
   protected readonly stage = signal<ReviewStage>(this.auth.hasAnyRole('LoanOfficer') ? 'OfficerReview' : 'CreditApproval');
@@ -145,12 +160,20 @@ export class ReviewQueuePage {
   protected readonly result = signal<PagedResult<ReviewTaskDto> | null>(null);
   protected readonly error = signal<ApiError | null>(null);
   protected readonly claiming = signal<string | null>(null);
+  /** Open/claimed tasks waiting at the other stage, shown when this one is empty so an empty queue is explained. */
+  protected readonly elsewhere = signal(0);
+  protected readonly otherStage = computed<ReviewStage>(() => (this.stage() === 'OfficerReview' ? 'CreditApproval' : 'OfficerReview'));
 
   protected readonly stageHint = computed(() =>
     this.stage() === 'OfficerReview'
-      ? 'Assess each case and recommend it (or not) to a Credit Manager.'
-      : 'Approve or reject recommended cases within your delegated authority.',
+      ? 'Verify the documents, assess each case and recommend it (or not) to a Credit Manager.'
+      : 'Approve or reject cases recommended by Loan Officers, within your delegated authority.',
   );
+
+  /** Mirrors the Credit service: Loan Officers work the officer stage, Credit Managers the approval stage. */
+  protected canWork(stage: ReviewStage): boolean {
+    return stage === 'OfficerReview' ? this.auth.hasAnyRole('LoanOfficer') : this.auth.hasAnyRole('CreditManager');
+  }
 
   constructor() {
     // Reload whenever a filter or the page changes.
@@ -175,18 +198,29 @@ export class ReviewQueuePage {
     if (!silent) this.error.set(null);
     this.credit
       .queue({
-        stage: this.bothRoles() ? this.stage() : undefined,
+        stage: this.stage(),
         status: this.status() || undefined,
         mine: this.mine() || undefined,
         page: this.page(),
         pageSize: this.pageSize,
       })
       .subscribe({
-        next: (r) => this.result.set(r),
+        next: (r) => {
+          this.result.set(r);
+          if (r.totalCount === 0) this.countElsewhere();
+        },
         error: (e: ApiError) => {
           if (!silent) this.error.set(e);
         },
       });
+  }
+
+  private countElsewhere(): void {
+    this.elsewhere.set(0);
+    this.credit.queue({ stage: this.otherStage(), page: 1, pageSize: 1 }).subscribe({
+      next: (r) => this.elsewhere.set(r.totalCount),
+      error: () => this.elsewhere.set(0),
+    });
   }
 
   claim(t: ReviewTaskDto): void {
