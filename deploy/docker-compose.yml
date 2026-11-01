@@ -1,0 +1,150 @@
+name: nbfc-los
+
+# Local development stack. Services run with ASPNETCORE_ENVIRONMENT=Development, which enables Swagger,
+# auto-migration, seed data and the dev-only keys in appsettings.Development.json. Never use those in production.
+
+x-dotnet-service: &dotnet-service
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+
+x-common-env: &common-env
+  ASPNETCORE_ENVIRONMENT: Development
+  RabbitMq__Host: rabbitmq
+  Jwt__MetadataAddress: http://identity:8080/.well-known/openid-configuration
+  Loki__Url: http://loki:3100
+  Otlp__Endpoint: http://jaeger:4317
+
+services:
+  # ---------------------------------------------------------------- infrastructure
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports: ["5433:5432"] # 5432 is left free for the PostgreSQL already installed on the host
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4.1-management
+    environment:
+      RABBITMQ_DEFAULT_USER: nbfc
+      RABBITMQ_DEFAULT_PASS: nbfc
+    ports: ["5672:5672", "15672:15672"]
+    volumes: [rabbitdata:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 20
+
+  loki:
+    image: grafana/loki:3.4.2
+    ports: ["3100:3100"]
+    command: -config.file=/etc/loki/local-config.yaml
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.65.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports: ["16686:16686", "4317:4317"]
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    ports: ["3000:3000"]
+    volumes: [./grafana/provisioning:/etc/grafana/provisioning:ro]
+    depends_on: [loki, jaeger]
+
+  mailpit:
+    image: axllent/mailpit:v1.22
+    ports: ["8025:8025", "1025:1025"]
+
+  # ---------------------------------------------------------------- services
+  identity:
+    <<: *dotnet-service
+    build: { context: .., dockerfile: Dockerfile, args: { PROJECT: src/Services/Identity/Nbfc.Identity.Api/Nbfc.Identity.Api.csproj, DLL: Nbfc.Identity.Api.dll } }
+    ports: ["5101:8080"]
+    environment:
+      <<: *common-env
+      ConnectionStrings__Database: Host=postgres;Database=identity_db;Username=nbfc;Password=nbfc
+      RabbitMq__ServiceName: identity
+      # Discovery points at itself inside the network.
+      Jwt__MetadataAddress: http://localhost:8080/.well-known/openid-configuration
+
+  customers:
+    <<: *dotnet-service
+    build: { context: .., dockerfile: Dockerfile, args: { PROJECT: src/Services/Customers/Nbfc.Customers.Api/Nbfc.Customers.Api.csproj, DLL: Nbfc.Customers.Api.dll } }
+    ports: ["5102:8080"]
+    environment:
+      <<: *common-env
+      ConnectionStrings__Database: Host=postgres;Database=customer_db;Username=nbfc;Password=nbfc
+      RabbitMq__ServiceName: customers
+
+  loans:
+    <<: *dotnet-service
+    build: { context: .., dockerfile: Dockerfile, args: { PROJECT: src/Services/Loans/Nbfc.Loans.Api/Nbfc.Loans.Api.csproj, DLL: Nbfc.Loans.Api.dll } }
+    ports: ["5103:8080"]
+    environment:
+      <<: *common-env
+      ConnectionStrings__Database: Host=postgres;Database=loan_db;Username=nbfc;Password=nbfc
+      RabbitMq__ServiceName: loans
+      Services__Customers: http://customers:8080/
+      ServiceAuth__TokenEndpoint: http://identity:8080/api/v1/auth/token
+
+  credit:
+    <<: *dotnet-service
+    build: { context: .., dockerfile: Dockerfile, args: { PROJECT: src/Services/Credit/Nbfc.Credit.Api/Nbfc.Credit.Api.csproj, DLL: Nbfc.Credit.Api.dll } }
+    ports: ["5104:8080"]
+    environment:
+      <<: *common-env
+      ConnectionStrings__Database: Host=postgres;Database=credit_db;Username=nbfc;Password=nbfc
+      RabbitMq__ServiceName: credit
+
+  disbursements:
+    <<: *dotnet-service
+    build: { context: .., dockerfile: Dockerfile, args: { PROJECT: src/Services/Disbursements/Nbfc.Disbursements.Api/Nbfc.Disbursements.Api.csproj, DLL: Nbfc.Disbursements.Api.dll } }
+    ports: ["5105:8080"]
+    environment:
+      <<: *common-env
+      ConnectionStrings__Database: Host=postgres;Database=disbursement_db;Username=nbfc;Password=nbfc
+      RabbitMq__ServiceName: disbursements
+      Services__Customers: http://customers:8080/
+      ServiceAuth__TokenEndpoint: http://identity:8080/api/v1/auth/token
+
+  notifications:
+    <<: *dotnet-service
+    build: { context: .., dockerfile: Dockerfile, args: { PROJECT: src/Services/Notifications/Nbfc.Notifications.Api/Nbfc.Notifications.Api.csproj, DLL: Nbfc.Notifications.Api.dll } }
+    ports: ["5106:8080"]
+    environment:
+      <<: *common-env
+      ConnectionStrings__Database: Host=postgres;Database=notification_db;Username=nbfc;Password=nbfc
+      RabbitMq__ServiceName: notifications
+      Smtp__Host: mailpit
+
+  gateway:
+    build: { context: .., dockerfile: Dockerfile, args: { PROJECT: src/Gateway/Nbfc.Gateway/Nbfc.Gateway.csproj, DLL: Nbfc.Gateway.dll } }
+    restart: unless-stopped
+    depends_on: [identity, customers, loans, credit, disbursements, notifications]
+    ports: ["5000:8080"]
+    environment:
+      <<: *common-env
+      ReverseProxy__Clusters__identity__Destinations__d1__Address: http://identity:8080/
+      ReverseProxy__Clusters__customers__Destinations__d1__Address: http://customers:8080/
+      ReverseProxy__Clusters__loans__Destinations__d1__Address: http://loans:8080/
+      ReverseProxy__Clusters__credit__Destinations__d1__Address: http://credit:8080/
+      ReverseProxy__Clusters__disbursements__Destinations__d1__Address: http://disbursements:8080/
+      ReverseProxy__Clusters__notifications__Destinations__d1__Address: http://notifications:8080/
+
+volumes:
+  pgdata:
+  rabbitdata:

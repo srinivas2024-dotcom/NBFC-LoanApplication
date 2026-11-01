@@ -1,0 +1,11 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Services\Identity\Nbfc.Identity.Api\Nbfc.Identity.Api.csproj" />
+    <ProjectReference Include="..\..\src\Services\Customers\Nbfc.Customers.Api\Nbfc.Customers.Api.csproj" />
+    <ProjectReference Include="..\..\src\Services\Loans\Nbfc.Loans.Api\Nbfc.Loans.Api.csproj" />
+    <ProjectReference Include="..\..\src\Services\Credit\Nbfc.Credit.Api\Nbfc.Credit.Api.csproj" />
+    <ProjectReference Include="..\..\src\Services\Disbursements\Nbfc.Disbursements.Api\Nbfc.Disbursements.Api.csproj" />
+    <ProjectReference Include="..\..\src\Services\Notifications\Nbfc.Notifications.Api\Nbfc.Notifications.Api.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,31 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.trx
+coverage*.xml
+
+# Rider / VS Code
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Angular / Node
+node_modules/
+dist/
+.angular/
+
+# Secrets & local data
+*.pfx
+*.pem
+.env
+deploy/data/
+
+# Logs & OS clutter
+*.log
+Thumbs.db
+.DS_Store

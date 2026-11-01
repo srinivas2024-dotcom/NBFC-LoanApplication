@@ -1,0 +1,83 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/Nbfc.BuildingBlocks.Application/Nbfc.BuildingBlocks.Application.csproj" />
+    <Project Path="src/BuildingBlocks/Nbfc.BuildingBlocks.Domain/Nbfc.BuildingBlocks.Domain.csproj" />
+    <Project Path="src/BuildingBlocks/Nbfc.BuildingBlocks.Infrastructure/Nbfc.BuildingBlocks.Infrastructure.csproj" />
+    <Project Path="src/BuildingBlocks/Nbfc.BuildingBlocks.Messaging.RabbitMq/Nbfc.BuildingBlocks.Messaging.RabbitMq.csproj" />
+    <Project Path="src/BuildingBlocks/Nbfc.BuildingBlocks.Messaging/Nbfc.BuildingBlocks.Messaging.csproj" />
+    <Project Path="src/BuildingBlocks/Nbfc.BuildingBlocks.Web/Nbfc.BuildingBlocks.Web.csproj" />
+    <Project Path="src/BuildingBlocks/Nbfc.Contracts/Nbfc.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Gateway/">
+    <Project Path="src/Gateway/Nbfc.Gateway/Nbfc.Gateway.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/" />
+  <Folder Name="/src/Services/Credit/">
+    <Project Path="src/Services/Credit/Nbfc.Credit.Api/Nbfc.Credit.Api.csproj" />
+    <Project Path="src/Services/Credit/Nbfc.Credit.Application/Nbfc.Credit.Application.csproj" />
+    <Project Path="src/Services/Credit/Nbfc.Credit.Domain/Nbfc.Credit.Domain.csproj" />
+    <Project Path="src/Services/Credit/Nbfc.Credit.Infrastructure/Nbfc.Credit.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Customers/">
+    <Project Path="src/Services/Customers/Nbfc.Customers.Api/Nbfc.Customers.Api.csproj" />
+    <Project Path="src/Services/Customers/Nbfc.Customers.Application/Nbfc.Customers.Application.csproj" />
+    <Project Path="src/Services/Customers/Nbfc.Customers.Domain/Nbfc.Customers.Domain.csproj" />
+    <Project Path="src/Services/Customers/Nbfc.Customers.Infrastructure/Nbfc.Customers.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Disbursements/">
+    <Project Path="src/Services/Disbursements/Nbfc.Disbursements.Api/Nbfc.Disbursements.Api.csproj" />
+    <Project Path="src/Services/Disbursements/Nbfc.Disbursements.Application/Nbfc.Disbursements.Application.csproj" />
+    <Project Path="src/Services/Disbursements/Nbfc.Disbursements.Domain/Nbfc.Disbursements.Domain.csproj" />
+    <Project Path="src/Services/Disbursements/Nbfc.Disbursements.Infrastructure/Nbfc.Disbursements.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Identity/">
+    <Project Path="src/Services/Identity/Nbfc.Identity.Api/Nbfc.Identity.Api.csproj" />
+    <Project Path="src/Services/Identity/Nbfc.Identity.Application/Nbfc.Identity.Application.csproj" />
+    <Project Path="src/Services/Identity/Nbfc.Identity.Domain/Nbfc.Identity.Domain.csproj" />
+    <Project Path="src/Services/Identity/Nbfc.Identity.Infrastructure/Nbfc.Identity.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Loans/">
+    <Project Path="src/Services/Loans/Nbfc.Loans.Api/Nbfc.Loans.Api.csproj" />
+    <Project Path="src/Services/Loans/Nbfc.Loans.Application/Nbfc.Loans.Application.csproj" />
+    <Project Path="src/Services/Loans/Nbfc.Loans.Domain/Nbfc.Loans.Domain.csproj" />
+    <Project Path="src/Services/Loans/Nbfc.Loans.Infrastructure/Nbfc.Loans.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Notifications/">
+    <Project Path="src/Services/Notifications/Nbfc.Notifications.Api/Nbfc.Notifications.Api.csproj" />
+    <Project Path="src/Services/Notifications/Nbfc.Notifications.Application/Nbfc.Notifications.Application.csproj" />
+    <Project Path="src/Services/Notifications/Nbfc.Notifications.Domain/Nbfc.Notifications.Domain.csproj" />
+    <Project Path="src/Services/Notifications/Nbfc.Notifications.Infrastructure/Nbfc.Notifications.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Nbfc.ArchitectureTests/Nbfc.ArchitectureTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/BuildingBlocks/">
+    <Project Path="tests/BuildingBlocks/Nbfc.BuildingBlocks.Messaging.Tests/Nbfc.BuildingBlocks.Messaging.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Services/" />
+  <Folder Name="/tests/Services/Credit/">
+    <Project Path="tests/Services/Credit/Nbfc.Credit.IntegrationTests/Nbfc.Credit.IntegrationTests.csproj" />
+    <Project Path="tests/Services/Credit/Nbfc.Credit.UnitTests/Nbfc.Credit.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Services/Customers/">
+    <Project Path="tests/Services/Customers/Nbfc.Customers.IntegrationTests/Nbfc.Customers.IntegrationTests.csproj" />
+    <Project Path="tests/Services/Customers/Nbfc.Customers.UnitTests/Nbfc.Customers.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Services/Disbursements/">
+    <Project Path="tests/Services/Disbursements/Nbfc.Disbursements.IntegrationTests/Nbfc.Disbursements.IntegrationTests.csproj" />
+    <Project Path="tests/Services/Disbursements/Nbfc.Disbursements.UnitTests/Nbfc.Disbursements.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Services/Identity/">
+    <Project Path="tests/Services/Identity/Nbfc.Identity.IntegrationTests/Nbfc.Identity.IntegrationTests.csproj" />
+    <Project Path="tests/Services/Identity/Nbfc.Identity.UnitTests/Nbfc.Identity.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Services/Loans/">
+    <Project Path="tests/Services/Loans/Nbfc.Loans.IntegrationTests/Nbfc.Loans.IntegrationTests.csproj" />
+    <Project Path="tests/Services/Loans/Nbfc.Loans.UnitTests/Nbfc.Loans.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Services/Notifications/">
+    <Project Path="tests/Services/Notifications/Nbfc.Notifications.IntegrationTests/Nbfc.Notifications.IntegrationTests.csproj" />
+    <Project Path="tests/Services/Notifications/Nbfc.Notifications.UnitTests/Nbfc.Notifications.UnitTests.csproj" />
+  </Folder>
+</Solution>

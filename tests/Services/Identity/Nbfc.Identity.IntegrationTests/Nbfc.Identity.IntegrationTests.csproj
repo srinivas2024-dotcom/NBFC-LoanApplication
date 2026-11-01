@@ -1,0 +1,6 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\src\Services\Identity\Nbfc.Identity.Api\Nbfc.Identity.Api.csproj" />
+  </ItemGroup>
+</Project>

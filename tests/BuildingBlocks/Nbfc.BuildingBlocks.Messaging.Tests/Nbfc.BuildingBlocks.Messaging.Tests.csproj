@@ -1,0 +1,6 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\BuildingBlocks\Nbfc.BuildingBlocks.Messaging.RabbitMq\Nbfc.BuildingBlocks.Messaging.RabbitMq.csproj" />
+  </ItemGroup>
+</Project>

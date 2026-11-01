@@ -1,0 +1,7 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\src\Services\Credit\Nbfc.Credit.Domain\Nbfc.Credit.Domain.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Services\Credit\Nbfc.Credit.Application\Nbfc.Credit.Application.csproj" />
+  </ItemGroup>
+</Project>

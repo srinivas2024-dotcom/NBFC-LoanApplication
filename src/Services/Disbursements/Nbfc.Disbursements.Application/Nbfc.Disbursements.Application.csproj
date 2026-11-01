@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nbfc.Disbursements.Domain\Nbfc.Disbursements.Domain.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nbfc.BuildingBlocks.Application\Nbfc.BuildingBlocks.Application.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nbfc.BuildingBlocks.Messaging\Nbfc.BuildingBlocks.Messaging.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nbfc.Contracts\Nbfc.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+</Project>

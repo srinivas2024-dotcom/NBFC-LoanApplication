@@ -1,0 +1,7 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\src\Services\Customers\Nbfc.Customers.Domain\Nbfc.Customers.Domain.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Services\Customers\Nbfc.Customers.Application\Nbfc.Customers.Application.csproj" />
+  </ItemGroup>
+</Project>

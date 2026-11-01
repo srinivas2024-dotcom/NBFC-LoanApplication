@@ -1,0 +1,6 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\src\Services\Notifications\Nbfc.Notifications.Api\Nbfc.Notifications.Api.csproj" />
+  </ItemGroup>
+</Project>

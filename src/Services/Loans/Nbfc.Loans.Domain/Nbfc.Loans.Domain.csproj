@@ -1,0 +1,6 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nbfc.BuildingBlocks.Domain\Nbfc.BuildingBlocks.Domain.csproj" />
+  </ItemGroup>
+</Project>
